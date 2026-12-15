@@ -1,7 +1,7 @@
 /**
  * Phyto Intelligence — Official Website Application Controller
  * Handles dynamic GitHub release fetching, direct APK download triggers,
- * FAQ accordion, and navigation drawers.
+ * SVG neural Bezier connection paths, scroll reveals, mode toggles, FAQ, and mobile drawer.
  */
 
 (function () {
@@ -24,6 +24,7 @@
   const elReleaseFileName = document.getElementById('releaseFileName');
   const elReleaseFileSize = document.getElementById('releaseFileSize');
   const elReleaseDate = document.getElementById('releaseDate');
+  const elLiveReleaseText = document.getElementById('liveReleaseText');
   const btnDownloadApk = document.getElementById('btnDownloadApk');
   const btnDownloadText = document.getElementById('btnDownloadText');
   const btnRetryRelease = document.getElementById('btnRetryRelease');
@@ -82,7 +83,6 @@
     if (isFetchingRelease) return;
     isFetchingRelease = true;
 
-    // Reset UI state
     if (releaseErrorBanner) releaseErrorBanner.style.display = 'none';
     if (btnRetryRelease) btnRetryRelease.style.display = 'none';
     if (elReleaseVersion) elReleaseVersion.textContent = 'Fetching latest version...';
@@ -90,9 +90,7 @@
 
     try {
       const response = await fetch(RELEASES_API, {
-        headers: {
-          'Accept': 'application/vnd.github.v3+json'
-        }
+        headers: { 'Accept': 'application/vnd.github.v3+json' }
       });
 
       if (!response.ok) {
@@ -102,9 +100,7 @@
       const data = await response.json();
       cachedReleaseData = data;
 
-      // Locate primary APK asset
       const assets = data.assets || [];
-      // Prioritize versioned Phyto-Intelligence APK, then legacy app-release.apk, then any .apk
       let targetAsset = assets.find(a => a.name && /^Phyto-Intelligence-v.*\.apk$/i.test(a.name));
       if (!targetAsset) {
         targetAsset = assets.find(a => a.name && a.name.toLowerCase() === 'app-release.apk');
@@ -118,22 +114,23 @@
 
       if (targetAsset) {
         cachedApkAsset = targetAsset;
-        if (elReleaseVersion) {
-          const tag = data.tag_name || 'Latest';
-          const name = data.name && data.name !== tag ? ` (${data.name})` : '';
-          elReleaseVersion.textContent = `${tag}${name}`;
-        }
-        if (elReleaseFileName) elReleaseFileName.textContent = targetAsset.name;
-        if (elReleaseFileSize) elReleaseFileSize.textContent = formatBytes(targetAsset.size);
-        if (elReleaseDate) elReleaseDate.textContent = formatDate(targetAsset.updated_at || data.published_at);
+        const tag = data.tag_name || 'Latest';
+        const name = data.name && data.name !== tag ? ` (${data.name})` : '';
+        const sizeDisplay = formatBytes(targetAsset.size);
 
+        if (elReleaseVersion) elReleaseVersion.textContent = `${tag}${name}`;
+        if (elReleaseFileName) elReleaseFileName.textContent = targetAsset.name;
+        if (elReleaseFileSize) elReleaseFileSize.textContent = sizeDisplay;
+        if (elReleaseDate) elReleaseDate.textContent = formatDate(targetAsset.updated_at || data.published_at);
+        if (elLiveReleaseText) elLiveReleaseText.textContent = `· ${tag} Android APK • ${sizeDisplay}`;
         if (btnDownloadText) btnDownloadText.textContent = `Download ${targetAsset.name}`;
       } else {
-        // Release exists, but no direct APK asset found in release assets
-        if (elReleaseVersion) elReleaseVersion.textContent = data.tag_name || 'Latest';
+        const tag = data.tag_name || 'Latest';
+        if (elReleaseVersion) elReleaseVersion.textContent = tag;
         if (elReleaseFileName) elReleaseFileName.textContent = 'app-release.apk';
         if (elReleaseFileSize) elReleaseFileSize.textContent = '~42.2 MB';
         if (elReleaseDate) elReleaseDate.textContent = formatDate(data.published_at);
+        if (elLiveReleaseText) elLiveReleaseText.textContent = `· ${tag} Android APK`;
         cachedApkAsset = {
           name: 'app-release.apk',
           browser_download_url: FALLBACK_APK_URL
@@ -142,11 +139,11 @@
     } catch (err) {
       console.warn('Failed to fetch release metadata dynamically:', err);
 
-      // Graceful fallback to static verified release details
-      if (elReleaseVersion) elReleaseVersion.textContent = 'v5.0.3 (Latest Production)';
+      if (elReleaseVersion) elReleaseVersion.textContent = 'v6.0 (Latest Production)';
       if (elReleaseFileName) elReleaseFileName.textContent = 'app-release.apk';
-      if (elReleaseFileSize) elReleaseFileSize.textContent = '42.2 MB';
+      if (elReleaseFileSize) elReleaseFileSize.textContent = 'Direct APK';
       if (elReleaseDate) elReleaseDate.textContent = 'Verified Release';
+      if (elLiveReleaseText) elLiveReleaseText.textContent = '· Android APK';
 
       if (releaseErrorBanner) {
         releaseErrorBanner.style.display = 'block';
@@ -190,37 +187,151 @@
     showToast(`Downloading ${filename || 'app-release.apk'}... Check your notifications.`);
   }
 
+  function handleApkDownloadTrigger(e) {
+    if (e) e.preventDefault();
+    const url = (cachedApkAsset && cachedApkAsset.browser_download_url)
+      ? cachedApkAsset.browser_download_url
+      : FALLBACK_APK_URL;
+    const name = (cachedApkAsset && cachedApkAsset.name) ? cachedApkAsset.name : 'app-release.apk';
+
+    if (btnDownloadApk) btnDownloadApk.classList.add('loading');
+    if (btnDownloadText) btnDownloadText.textContent = 'Initiating download...';
+
+    triggerDirectDownload(url, name);
+
+    setTimeout(() => {
+      if (btnDownloadApk) btnDownloadApk.classList.remove('loading');
+      if (btnDownloadText) {
+        btnDownloadText.textContent = cachedApkAsset ? `Download ${cachedApkAsset.name}` : 'Download Android APK';
+      }
+    }, 1800);
+  }
+
   /**
    * Set up Download CTA event listeners
    */
   function setupDownloadActions() {
     if (btnDownloadApk) {
-      btnDownloadApk.addEventListener('click', function (e) {
-        e.preventDefault();
-        const url = (cachedApkAsset && cachedApkAsset.browser_download_url)
-          ? cachedApkAsset.browser_download_url
-          : FALLBACK_APK_URL;
-        const name = (cachedApkAsset && cachedApkAsset.name) ? cachedApkAsset.name : 'app-release.apk';
-
-        btnDownloadApk.classList.add('loading');
-        if (btnDownloadText) btnDownloadText.textContent = 'Initiating download...';
-
-        triggerDirectDownload(url, name);
-
-        setTimeout(() => {
-          btnDownloadApk.classList.remove('loading');
-          if (btnDownloadText) {
-            btnDownloadText.textContent = cachedApkAsset ? `Download ${cachedApkAsset.name}` : 'Download APK';
-          }
-        }, 1800);
-      });
+      btnDownloadApk.addEventListener('click', handleApkDownloadTrigger);
     }
+
+    document.querySelectorAll('[data-download-apk]').forEach(btn => {
+      btn.addEventListener('click', handleApkDownloadTrigger);
+    });
 
     if (btnRetryRelease) {
       btnRetryRelease.addEventListener('click', function () {
         fetchLatestRelease();
       });
     }
+  }
+
+  /**
+   * Draw dynamic SVG Bezier curves connecting satellite cards to the central 16:9 node
+   */
+  function setupNeuralConnections() {
+    const stage = document.getElementById('neuralStage');
+    const svg = document.getElementById('neuralSvg');
+    const central = document.getElementById('centralNode');
+    if (!stage || !svg || !central) return;
+
+    const satellites = stage.querySelectorAll('.satellite-card');
+
+    function drawPaths() {
+      // Clear existing path elements while preserving <defs>
+      svg.querySelectorAll('path').forEach(p => p.remove());
+
+      if (window.innerWidth <= 1080) return;
+
+      const stageRect = stage.getBoundingClientRect();
+      const cRect = central.getBoundingClientRect();
+      const cx = cRect.left - stageRect.left + cRect.width / 2;
+      const cy = cRect.top - stageRect.top + cRect.height / 2;
+
+      svg.setAttribute('viewBox', `0 0 ${stageRect.width} ${stageRect.height}`);
+
+      satellites.forEach(sat => {
+        const sRect = sat.getBoundingClientRect();
+        const isLeft = sRect.left < cRect.left;
+        const x1 = (isLeft ? sRect.right : sRect.left) - stageRect.left;
+        const y1 = sRect.top - stageRect.top + sRect.height / 2;
+        const x2 = (isLeft ? cRect.left : cRect.right) - stageRect.left;
+        const y2 = cy + ((y1 < cy) ? -cRect.height * 0.18 : cRect.height * 0.18);
+
+        const dx = (x2 - x1) * 0.55;
+        const d = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+
+        const basePath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        basePath.setAttribute('d', d);
+        basePath.setAttribute('class', 'node-line');
+
+        const flowPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        flowPath.setAttribute('d', d);
+        flowPath.setAttribute('class', 'node-line-flow');
+
+        svg.appendChild(basePath);
+        svg.appendChild(flowPath);
+      });
+    }
+
+    let rafId = null;
+    function scheduleDraw() {
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(drawPaths);
+    }
+
+    window.addEventListener('resize', scheduleDraw);
+    window.addEventListener('load', scheduleDraw);
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(scheduleDraw);
+    }
+    scheduleDraw();
+  }
+
+  /**
+   * Set up IntersectionObserver for smooth scroll reveals
+   */
+  function setupScrollReveals() {
+    const reveals = document.querySelectorAll('.reveal');
+    if (!('IntersectionObserver' in window)) {
+      reveals.forEach(el => el.classList.add('is-visible'));
+      return;
+    }
+
+    const observer = new IntersectionObserver((entries, obs) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-visible');
+          obs.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.12 });
+
+    reveals.forEach(el => observer.observe(el));
+  }
+
+  /**
+   * Set up Overview / Tech Specs pill toggle in Intelligence Modes
+   */
+  function setupModeToggle() {
+    const toggleBtns = document.querySelectorAll('.toggle-btn[data-mode-view]');
+    const modeLists = document.querySelectorAll('.mode-list[data-view]');
+    if (!toggleBtns.length) return;
+
+    toggleBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const targetView = btn.dataset.modeView;
+        toggleBtns.forEach(b => {
+          const isActive = b === btn;
+          b.classList.toggle('active', isActive);
+          b.setAttribute('aria-selected', String(isActive));
+        });
+
+        modeLists.forEach(list => {
+          list.classList.toggle('is-hidden', list.dataset.view !== targetView);
+        });
+      });
+    });
   }
 
   /**
@@ -236,7 +347,6 @@
       questionBtn.addEventListener('click', () => {
         const isActive = item.classList.contains('active');
 
-        // Close other FAQ items
         faqItems.forEach(otherItem => {
           otherItem.classList.remove('active');
           const otherBtn = otherItem.querySelector('.faq-question');
@@ -259,21 +369,13 @@
 
     mobileMenuBtn.addEventListener('click', () => {
       const isOpen = mobileDrawer.classList.contains('open');
-      if (isOpen) {
-        mobileDrawer.classList.remove('open');
-        mobileMenuBtn.setAttribute('aria-expanded', 'false');
-        mobileDrawer.setAttribute('aria-hidden', 'true');
-      } else {
-        mobileDrawer.classList.add('open');
-        mobileMenuBtn.setAttribute('aria-expanded', 'true');
-        mobileDrawer.setAttribute('aria-hidden', 'false');
-      }
+      mobileDrawer.classList.toggle('open', !isOpen);
+      mobileMenuBtn.setAttribute('aria-expanded', String(!isOpen));
+      mobileDrawer.setAttribute('aria-hidden', String(isOpen));
     });
 
-    // Close drawer when any mobile link is clicked
-    const drawerLinks = mobileDrawer.querySelectorAll('a');
-    drawerLinks.forEach(link => {
-      link.addEventListener('click', () => {
+    mobileDrawer.querySelectorAll('a, button').forEach(item => {
+      item.addEventListener('click', () => {
         mobileDrawer.classList.remove('open');
         mobileMenuBtn.setAttribute('aria-expanded', 'false');
         mobileDrawer.setAttribute('aria-hidden', 'true');
@@ -286,6 +388,9 @@
    */
   function init() {
     setupDownloadActions();
+    setupNeuralConnections();
+    setupScrollReveals();
+    setupModeToggle();
     setupFaqAccordion();
     setupMobileNavigation();
     fetchLatestRelease();
