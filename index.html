@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261215">
+  <link rel="stylesheet" href="styles.css?v=20261215c">
 </head>
 <body>
 
@@ -123,6 +123,10 @@
           </button>
         </div>
 
+        <button type="button" class="mobile-filter-trigger" id="mobileFilterBtn" aria-expanded="false" aria-controls="mobileFilterDrawer">
+          <span id="mobileFilterLabel">☰ Filter: All Models (15)</span>
+        </button>
+
         <div class="search-box">
           <svg class="search-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="11" cy="11" r="8"></circle>
@@ -135,6 +139,7 @@
             placeholder="Search by name, architecture, family..." 
             aria-label="Search models"
           />
+          <button type="button" class="search-clear-btn" id="searchClearBtn" aria-label="Clear search" hidden>&times;</button>
         </div>
       </section>
 
@@ -217,7 +222,34 @@
   </footer>
 
   <!-- Scripts -->
-  <script src="models.js?v=20261215"></script>
-  <script src="app.js?v=20261215"></script>
+  <!-- Mobile Left-Side Category Filter Drawer -->
+  <div class="filter-drawer-backdrop" id="filterDrawerBackdrop" aria-hidden="true"></div>
+  <aside class="filter-drawer" id="mobileFilterDrawer" role="dialog" aria-modal="true" aria-label="Filter Models by Category" aria-hidden="true">
+    <div class="filter-drawer-header">
+      <span class="filter-drawer-title">Filter Models</span>
+      <button type="button" class="filter-drawer-close" id="filterDrawerClose" aria-label="Close filter menu">&times;</button>
+    </div>
+    <div class="filter-drawer-list" role="tablist" aria-label="Mobile Model Categories">
+      <button type="button" class="drawer-tab-btn active" data-category="all" role="tab" aria-selected="true">
+        <span>All Models</span>
+        <span class="tab-count" id="drawerCountAll">15</span>
+      </button>
+      <button type="button" class="drawer-tab-btn" data-category="light" role="tab" aria-selected="false">
+        <span>⚡ Light</span>
+        <span class="tab-count" id="drawerCountLight">5</span>
+      </button>
+      <button type="button" class="drawer-tab-btn" data-category="reasoning" role="tab" aria-selected="false">
+        <span>🧠 Reasoning</span>
+        <span class="tab-count" id="drawerCountReasoning">5</span>
+      </button>
+      <button type="button" class="drawer-tab-btn" data-category="vision" role="tab" aria-selected="false">
+        <span>📷 Image Analysis</span>
+        <span class="tab-count" id="drawerCountVision">5</span>
+      </button>
+    </div>
+  </aside>
+
+  <script src="models.js?v=20261215c"></script>
+  <script src="app.js?v=20261215c"></script>
 </body>
 </html>

@@ -13,8 +13,19 @@
   const countLight = document.getElementById('countLight');
   const countReasoning = document.getElementById('countReasoning');
   const countVision = document.getElementById('countVision');
+  const drawerCountAll = document.getElementById('drawerCountAll');
+  const drawerCountLight = document.getElementById('drawerCountLight');
+  const drawerCountReasoning = document.getElementById('drawerCountReasoning');
+  const drawerCountVision = document.getElementById('drawerCountVision');
+  const mobileFilterBtn = document.getElementById('mobileFilterBtn');
+  const mobileFilterLabel = document.getElementById('mobileFilterLabel');
+  const mobileFilterDrawer = document.getElementById('mobileFilterDrawer');
+  const filterDrawerBackdrop = document.getElementById('filterDrawerBackdrop');
+  const filterDrawerClose = document.getElementById('filterDrawerClose');
   const searchInput = document.getElementById('searchInput');
+  const searchClearBtn = document.getElementById('searchClearBtn');
   const tabButtons = document.querySelectorAll('.tab-btn');
+  const drawerTabButtons = document.querySelectorAll('.drawer-tab-btn');
   const modalOverlay = document.getElementById('modalOverlay');
   const modalCloseBtn = document.getElementById('modalCloseBtn');
   const toast = document.getElementById('toast');
@@ -38,6 +49,24 @@
     renderModels();
   }
 
+  function getCategoryDisplayInfo(category) {
+    const cat = (category || 'all').toLowerCase();
+    const lightCount = allModels.filter(m => m.category.toLowerCase() === 'light').length;
+    const reasoningCount = allModels.filter(m => m.category.toLowerCase() === 'reasoning').length;
+    const visionCount = allModels.filter(m => m.category.toLowerCase() === 'vision').length;
+
+    if (cat === 'light') return { label: '⚡ Light', count: lightCount };
+    if (cat === 'reasoning') return { label: '🧠 Reasoning', count: reasoningCount };
+    if (cat === 'vision') return { label: '📷 Image Analysis', count: visionCount };
+    return { label: 'All Models', count: allModels.length };
+  }
+
+  function updateMobileFilterLabel() {
+    if (!mobileFilterLabel) return;
+    const info = getCategoryDisplayInfo(currentCategory);
+    mobileFilterLabel.textContent = `☰ Filter: ${info.label} (${info.count})`;
+  }
+
   function updateCounts() {
     const lightCount = allModels.filter(m => m.category.toLowerCase() === 'light').length;
     const reasoningCount = allModels.filter(m => m.category.toLowerCase() === 'reasoning').length;
@@ -47,24 +76,98 @@
     if (countLight) countLight.textContent = lightCount;
     if (countReasoning) countReasoning.textContent = reasoningCount;
     if (countVision) countVision.textContent = visionCount;
+
+    if (drawerCountAll) drawerCountAll.textContent = allModels.length;
+    if (drawerCountLight) drawerCountLight.textContent = lightCount;
+    if (drawerCountReasoning) drawerCountReasoning.textContent = reasoningCount;
+    if (drawerCountVision) drawerCountVision.textContent = visionCount;
+
+    updateMobileFilterLabel();
+  }
+
+  function openFilterDrawer() {
+    if (!mobileFilterDrawer || !filterDrawerBackdrop) return;
+    mobileFilterDrawer.classList.add('open');
+    filterDrawerBackdrop.classList.add('open');
+    mobileFilterDrawer.setAttribute('aria-hidden', 'false');
+    filterDrawerBackdrop.setAttribute('aria-hidden', 'false');
+    if (mobileFilterBtn) mobileFilterBtn.setAttribute('aria-expanded', 'true');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeFilterDrawer() {
+    if (!mobileFilterDrawer || !filterDrawerBackdrop) return;
+    mobileFilterDrawer.classList.remove('open');
+    filterDrawerBackdrop.classList.remove('open');
+    mobileFilterDrawer.setAttribute('aria-hidden', 'true');
+    filterDrawerBackdrop.setAttribute('aria-hidden', 'true');
+    if (mobileFilterBtn) mobileFilterBtn.setAttribute('aria-expanded', 'false');
+    if (!modalOverlay || !modalOverlay.classList.contains('open')) {
+      document.body.style.overflow = '';
+    }
+  }
+
+  function selectCategory(category) {
+    currentCategory = category || 'all';
+
+    tabButtons.forEach(b => {
+      const active = b.dataset.category === currentCategory;
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-selected', String(active));
+    });
+
+    drawerTabButtons.forEach(b => {
+      const active = b.dataset.category === currentCategory;
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-selected', String(active));
+    });
+
+    updateMobileFilterLabel();
+    renderModels();
   }
 
   function setupEventListeners() {
-    // Category tabs
+    // Desktop category tabs
     tabButtons.forEach(btn => {
       btn.addEventListener('click', () => {
-        tabButtons.forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        currentCategory = btn.dataset.category;
-        renderModels();
+        selectCategory(btn.dataset.category);
       });
     });
 
-    // Search input
+    // Mobile left-side filter drawer
+    if (mobileFilterBtn) {
+      mobileFilterBtn.addEventListener('click', openFilterDrawer);
+    }
+    if (filterDrawerClose) {
+      filterDrawerClose.addEventListener('click', closeFilterDrawer);
+    }
+    if (filterDrawerBackdrop) {
+      filterDrawerBackdrop.addEventListener('click', closeFilterDrawer);
+    }
+    drawerTabButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        selectCategory(btn.dataset.category);
+        closeFilterDrawer();
+      });
+    });
+
+    // Search input & clear button
     if (searchInput) {
       searchInput.addEventListener('input', (e) => {
         searchQuery = e.target.value.trim().toLowerCase();
+        if (searchClearBtn) {
+          searchClearBtn.hidden = e.target.value.length === 0;
+        }
         renderModels();
+      });
+    }
+    if (searchClearBtn && searchInput) {
+      searchClearBtn.addEventListener('click', () => {
+        searchInput.value = '';
+        searchQuery = '';
+        searchClearBtn.hidden = true;
+        renderModels();
+        searchInput.focus();
       });
     }
 
@@ -78,7 +181,10 @@
       });
     }
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') closeModal();
+      if (e.key === 'Escape') {
+        closeModal();
+        closeFilterDrawer();
+      }
     });
   }
 
@@ -90,7 +196,8 @@
         currentCategory === 'all' ||
         model.category.toLowerCase() === currentCategory.toLowerCase();
 
-      const searchTarget = `${model.name} ${model.publisher} ${model.family} ${model.architecture} ${model.parameters} ${model.shortDescription} ${model.plantStrengths.join(' ')}`.toLowerCase();
+      const visionTerms = model.supportsVision ? 'image analysis vision photo camera' : '';
+      const searchTarget = `${model.name} ${model.publisher} ${model.family} ${model.category} ${model.architecture} ${model.quantization} ${model.parameters} ${model.fileName} ${model.mmprojFileName || ''} ${visionTerms} ${model.shortDescription} ${model.plantStrengths.join(' ')}`.toLowerCase();
       const matchesSearch = !searchQuery || searchTarget.includes(searchQuery);
 
       return matchesCategory && matchesSearch;
