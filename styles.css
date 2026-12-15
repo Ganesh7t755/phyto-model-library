@@ -40,6 +40,10 @@
   --badge-reasoning-text: #D8B4FE;
   --badge-reasoning-border: rgba(192, 132, 252, 0.30);
 
+  --badge-vision-bg: rgba(245, 158, 11, 0.14);
+  --badge-vision-text: #FCD34D;
+  --badge-vision-border: rgba(245, 158, 11, 0.32);
+
   --badge-verified-bg: rgba(16, 185, 129, 0.14);
   --badge-verified-text: #34D399;
   --badge-verified-border: rgba(16, 185, 129, 0.35);
@@ -647,6 +651,12 @@ body {
   background: var(--badge-reasoning-bg);
   color: var(--badge-reasoning-text);
   border: 1px solid var(--badge-reasoning-border);
+}
+
+.badge-vision {
+  background: var(--badge-vision-bg);
+  color: var(--badge-vision-text);
+  border: 1px solid var(--badge-vision-border);
 }
 
 .badge-verified {

@@ -12,6 +12,7 @@
   const countAll = document.getElementById('countAll');
   const countLight = document.getElementById('countLight');
   const countReasoning = document.getElementById('countReasoning');
+  const countVision = document.getElementById('countVision');
   const searchInput = document.getElementById('searchInput');
   const tabButtons = document.querySelectorAll('.tab-btn');
   const modalOverlay = document.getElementById('modalOverlay');
@@ -40,10 +41,12 @@
   function updateCounts() {
     const lightCount = allModels.filter(m => m.category.toLowerCase() === 'light').length;
     const reasoningCount = allModels.filter(m => m.category.toLowerCase() === 'reasoning').length;
+    const visionCount = allModels.filter(m => m.category.toLowerCase() === 'vision').length;
 
     if (countAll) countAll.textContent = allModels.length;
     if (countLight) countLight.textContent = lightCount;
     if (countReasoning) countReasoning.textContent = reasoningCount;
+    if (countVision) countVision.textContent = visionCount;
   }
 
   function setupEventListeners() {
@@ -130,10 +133,15 @@
     });
   }
 
+  function getCategoryBadgeMeta(category) {
+    const cat = (category || '').toLowerCase();
+    if (cat === 'light') return { cls: 'badge-light', label: '⚡ Light' };
+    if (cat === 'vision') return { cls: 'badge-vision', label: '📷 Image Analysis' };
+    return { cls: 'badge-reasoning', label: '🧠 Reasoning' };
+  }
+
   function createModelCardHtml(model) {
-    const isLight = model.category.toLowerCase() === 'light';
-    const categoryBadgeClass = isLight ? 'badge-light' : 'badge-reasoning';
-    const categoryIcon = isLight ? '⚡ Light' : '🧠 Reasoning';
+    const { cls: categoryBadgeClass, label: categoryIcon } = getCategoryBadgeMeta(model.category);
 
     return `
       <div class="model-card" id="card-${model.id}">
@@ -181,6 +189,16 @@
     `;
   }
 
+  function triggerHiddenDownload(url, fileName) {
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', fileName);
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
+
   function initiateDirectDownload(model, buttonElement) {
     if (!model.directDownloadUrl) {
       showToast('Download URL pending setup for this model.');
@@ -188,13 +206,14 @@
     }
 
     // Trigger genuine direct browser download without webpage redirection
-    const link = document.createElement('a');
-    link.href = model.directDownloadUrl;
-    link.setAttribute('download', model.fileName);
-    link.style.display = 'none';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    triggerHiddenDownload(model.directDownloadUrl, model.fileName);
+
+    const isVisionBundle = Boolean(model.supportsVision && model.mmprojDownloadUrl);
+    if (isVisionBundle) {
+      setTimeout(() => {
+        triggerHiddenDownload(model.mmprojDownloadUrl, model.mmprojFileName || 'mmproj.gguf');
+      }, 1200);
+    }
 
     // Provide visual state feedback on the button
     if (buttonElement) {
@@ -212,14 +231,16 @@
       }, 3500);
     }
 
-    showToast(`Downloading ${model.fileName} (${model.fileSizeDisplay}). Select it in Phyto Intelligence!`);
+    if (isVisionBundle) {
+      showToast('Downloading Model + Image Encoder (2 files). Allow multiple downloads if prompted.');
+    } else {
+      showToast(`Downloading ${model.fileName} (${model.fileSizeDisplay}). Select it in Phyto Intelligence!`);
+    }
   }
 
   function openModal(model) {
     activeModalModel = model;
-    const isLight = model.category.toLowerCase() === 'light';
-    const categoryBadgeClass = isLight ? 'badge-light' : 'badge-reasoning';
-    const categoryIcon = isLight ? '⚡ Light' : '🧠 Reasoning';
+    const { cls: categoryBadgeClass, label: categoryIcon } = getCategoryBadgeMeta(model.category);
 
     document.getElementById('modalBadges').innerHTML = `
       <span class="badge ${categoryBadgeClass}">${categoryIcon}</span>
@@ -241,9 +262,14 @@
       </li>
     `).join('');
 
+    const mmprojRow = model.supportsVision && model.mmprojFileName
+      ? `<tr><td>Image Analysis Encoder (mmproj)</td><td><code>${escapeHtml(model.mmprojFileName)}</code></td></tr>`
+      : '';
+
     const specsTable = document.getElementById('modalSpecs');
     specsTable.innerHTML = `
       <tr><td>GGUF Binary File</td><td><code>${escapeHtml(model.fileName)}</code></td></tr>
+      ${mmprojRow}
       <tr><td>Quantization</td><td>${model.quantization}</td></tr>
       <tr><td>Parameter Count</td><td>${model.parameters}</td></tr>
       <tr><td>Download File Size</td><td>${model.fileSizeDisplay} (${model.fileSizeBytes.toLocaleString()} bytes)</td></tr>
